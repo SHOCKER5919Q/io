@@ -1,7 +1,8 @@
 ==========================================================================
    IoT INTERNAL - ALL CODES  (from "iot internal-1.pdf" + class photos, ETS-IoT Kit / Raspberry Pi)
    Codes are copied exactly as they appear in the photos
-   (except 5 and 6, which were written to match the kit - see their NOTE).
+   (except 5 and 6, which were written to match the kit - see their NOTE;
+   their button/buzzer pins come from the kit manual page in code 7).
    Connection lines are added as # comments at the top of each program.
 ==========================================================================
 
@@ -155,9 +156,8 @@ while True:
 #   No external wiring. The push button and the LED are both ON BOARD
 #   the ETS-IoT Kit.
 #   LED    -> MCP23017 expander, I2C address 0x20, pin 0 (same as LED blink code)
-#   BUTTON -> MCP23017 expander, I2C address 0x21, pin 8
-#   !! The button pin number / address is an ASSUMPTION - check the
-#      ETS-IoT Kit manual and change BUTTON_ADDR / BUTTON_PIN if needed.
+#   BUTTON -> MCP23017 expander, I2C address 0x20, pin 10
+#      (pin 10 = button, taken from the kit manual - see code 7)
 #   Button uses pull-up, so: pressed = 0, released = 1.
 
 import time
@@ -166,24 +166,22 @@ sys.path.append('/home/pi/Adafruit-Raspberry-Pi-Python-Code-legacy/Adafruit_MCP2
 from Adafruit_MCP230xx import Adafruit_MCP230XX
 
 LED_PIN=0
-BUTTON_ADDR=0x21
-BUTTON_PIN=8
+BUTTON_PIN=10
 
-led=Adafruit_MCP230XX(busnum=1,address=0x20,num_gpios=16)
-btn=Adafruit_MCP230XX(busnum=1,address=BUTTON_ADDR,num_gpios=16)
+mcp=Adafruit_MCP230XX(busnum=1,address=0x20,num_gpios=16)
 
-led.config(LED_PIN,led.OUTPUT)
-led.output(LED_PIN,0)
-btn.config(BUTTON_PIN,btn.INPUT)
-btn.pullup(BUTTON_PIN,1)
+mcp.config(LED_PIN,mcp.OUTPUT)
+mcp.output(LED_PIN,0)
+mcp.config(BUTTON_PIN,mcp.INPUT)
+mcp.pullup(BUTTON_PIN,1)
 
 while True:
-    b=btn.input(BUTTON_PIN)
+    b=mcp.input(BUTTON_PIN)
     if b==0:
-        led.output(LED_PIN,1)
+        mcp.output(LED_PIN,1)
         print "Button Pressed - LED ON"
     else:
-        led.output(LED_PIN,0)
+        mcp.output(LED_PIN,0)
         print "Button Released - LED OFF"
     time.sleep(0.2)
 
@@ -197,9 +195,8 @@ while True:
 #   No external wiring. The LED and the buzzer are both ON BOARD the
 #   ETS-IoT Kit, driven through the MCP23017 expander (I2C address 0x20).
 #   LED    -> pin 0
-#   BUZZER -> pin 8
-#   !! The buzzer pin number is an ASSUMPTION - check the ETS-IoT Kit
-#      manual and change BUZZER_PIN if needed.
+#   BUZZER -> pin 11
+#      (pin 11 = buzzer, taken from the kit manual - see code 7)
 
 import time
 import sys
@@ -207,7 +204,7 @@ sys.path.append('/home/pi/Adafruit-Raspberry-Pi-Python-Code-legacy/Adafruit_MCP2
 from Adafruit_MCP230xx import Adafruit_MCP230XX
 
 LED_PIN=0
-BUZZER_PIN=8
+BUZZER_PIN=11
 
 mcp=Adafruit_MCP230XX(busnum=1,address=0x20,num_gpios=16)
 mcp.config(LED_PIN,mcp.OUTPUT)
@@ -231,7 +228,42 @@ while True:
 
 
 --------------------------------------------------------------------------
-7) BME280 SENSOR - TEMPERATURE, PRESSURE, HUMIDITY     File: BME280.py
+7) PUSH BUTTON + BUZZER USING MCP23017 (kit manual)    File: buzzer.py
+--------------------------------------------------------------------------
+# CONNECTIONS (Fig : MCP23017 connection with Raspberry Pi):
+#   RPi3 SDA  --->  MCP23017 SDA
+#   RPi3 SCL  --->  MCP23017 SCL
+#   MCP23017 (I2C ADDRESS=20) pin 11  --->  BUZZER
+#   MCP23017 pin 10 = on-board push button (input with pull-up)
+#   All of this is ON BOARD the ETS-IoT Kit - no external wiring.
+#   Button pressed (pin10 = 0) -> buzzer ON, released -> buzzer OFF.
+
+import sys
+sys.path.append('/home/pi/Adafruit-Raspberry-Pi-Python-Code-legacy/Adafruit_MCP230xx')
+
+from Adafruit_MCP230XX import Adafruit_MCP230XX
+import time
+
+mcp = Adafruit_MCP230XX(busnum = 1, address = 0x20, num_gpios = 16) # MCP23017
+
+# Set pin 3 to input with the pullup resistor enabled
+mcp.config(10, mcp.INPUT)
+mcp.pullup(10, 1)
+mcp.config(11, mcp.OUTPUT)
+
+
+while (True):
+    print "Pin 10 = %d" % (mcp.input(10))
+    pin10=mcp.input(10)
+    #time.sleep(2)
+    if (pin10==0):
+        mcp.output(11,1)
+    else:
+        mcp.output(11,0)
+
+
+--------------------------------------------------------------------------
+8) BME280 SENSOR - TEMPERATURE, PRESSURE, HUMIDITY     File: BME280.py
 --------------------------------------------------------------------------
 # CONNECTIONS:
 #   No wiring diagram in the photos. BME280 is on the ETS-IoT Kit and
@@ -258,7 +290,7 @@ while True:
 
 
 --------------------------------------------------------------------------
-8) BME280 DATA TO THINGSPEAK (Cloud)                   File: BME280.py
+9) BME280 DATA TO THINGSPEAK (Cloud)                   File: BME280.py
 --------------------------------------------------------------------------
 # CONNECTIONS:
 #   Same as program 2 (BME280 on the kit, I2C). The Pi must be connected
@@ -285,7 +317,7 @@ while True:
 
 
 --------------------------------------------------------------------------
-9) ULTRASONIC SENSOR (HC-SR04) - DISTANCE              File: ultra.py
+10) ULTRASONIC SENSOR (HC-SR04) - DISTANCE              File: ultra.py
 --------------------------------------------------------------------------
 # CONNECTIONS (Pin mapping):
 #   ETS-IoT Kit      SENSOR (HC-SR04)
@@ -320,7 +352,7 @@ while True:
 
 
 --------------------------------------------------------------------------
-10) PIR SENSOR (Person detection) USING MCP23017         File: pir.py
+11) PIR SENSOR (Person detection) USING MCP23017         File: pir.py
 --------------------------------------------------------------------------
 # CONNECTIONS (Pin mapping):
 #   ETS-IoT Kit      SENSOR (PIR)
@@ -346,7 +378,7 @@ while(True):
 
 
 --------------------------------------------------------------------------
-11) SERVO MOTOR                                         File: motor.py
+12) SERVO MOTOR                                         File: motor.py
 --------------------------------------------------------------------------
 # CONNECTIONS (Pin mapping):
 #   ETS-IoT Kit      SENSOR (Servo)
@@ -379,7 +411,7 @@ GPIO.cleanup()
 
 
 --------------------------------------------------------------------------
-12) SOIL MOISTURE SENSOR USING MCP3008 (ADC)            File: soil.py
+13) SOIL MOISTURE SENSOR USING MCP3008 (ADC)            File: soil.py
 --------------------------------------------------------------------------
 # CONNECTIONS (Pin mapping):
 #   ETS-IoT Kit      SENSOR (Soil Moisture)
@@ -405,7 +437,7 @@ while True:
 
 
 --------------------------------------------------------------------------
-13) BLUETOOTH M2M - PAIRING STEP (run in LX-Terminal on BOTH Pis)
+14) BLUETOOTH M2M - PAIRING STEP (run in LX-Terminal on BOTH Pis)
 --------------------------------------------------------------------------
 # CONNECTIONS:
 #   No wiring. Two Raspberry Pis paired over Bluetooth.
@@ -423,7 +455,7 @@ scan on
 
 
 --------------------------------------------------------------------------
-14) BLUETOOTH SERVER                                    File: LL.py
+15) BLUETOOTH SERVER                                    File: LL.py
 --------------------------------------------------------------------------
 # CONNECTIONS:
 #   No wiring. Bluetooth RFCOMM, port 1. Run this on the receiving Pi first.
@@ -445,7 +477,7 @@ server_sock.close()
 
 
 --------------------------------------------------------------------------
-15) BLUETOOTH CLIENT                                   File: CLIENT.py
+16) BLUETOOTH CLIENT                                   File: CLIENT.py
 --------------------------------------------------------------------------
 # CONNECTIONS:
 #   No wiring. bd_addr = Bluetooth MAC address of the SERVER Pi
@@ -464,7 +496,7 @@ sock.close()
 
 
 --------------------------------------------------------------------------
-16) MQTT PUBLISHER (BME280 data)                       File: publisher.py
+17) MQTT PUBLISHER (BME280 data)                       File: publisher.py
 --------------------------------------------------------------------------
 # CONNECTIONS:
 #   BME280 on the kit (I2C). The Pi must be connected to the Internet.
@@ -480,7 +512,7 @@ print("done")
 
 
 --------------------------------------------------------------------------
-17) MQTT SUBSCRIBER                                    File: client1.py
+18) MQTT SUBSCRIBER                                    File: client1.py
 --------------------------------------------------------------------------
 # CONNECTIONS:
 #   No wiring. Internet needed. Subscribes to iot/topic26 on
