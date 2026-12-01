@@ -13,7 +13,9 @@
 import sys
 sys.path.append('/home/pi/Adafruit-Raspberry-Pi-Python-Code-legacy/Adafruit_MCP230xx')
 
-from Adafruit_MCP230XX import Adafruit_MCP230XX
+# FIX: the manual prints 'from Adafruit_MCP230XX import ...' but the library
+#      file is Adafruit_MCP230xx.py (small xx) - Linux is case-sensitive.
+from Adafruit_MCP230xx import Adafruit_MCP230XX
 import time
 
 mcp = Adafruit_MCP230XX(busnum = 1, address = 0x20, num_gpios = 16) # MCP23017
