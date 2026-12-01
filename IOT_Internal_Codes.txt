@@ -1,0 +1,499 @@
+==========================================================================
+   IoT INTERNAL - ALL CODES  (from "iot internal-1.pdf" + class photos, ETS-IoT Kit / Raspberry Pi)
+   Codes are copied exactly as they appear in the photos
+   (except 5 and 6, which were written to match the kit - see their NOTE).
+   Connection lines are added as # comments at the top of each program.
+==========================================================================
+
+
+--------------------------------------------------------------------------
+1) OLED DISPLAY (SSD1306 128x64) - "Hello... World..."   File: oled.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   No wiring diagram in the photo. The OLED is on the ETS-IoT Kit and
+#   connects over I2C (SDA / SCL) at address 0x3C. Reset pin RST = 24.
+
+import time
+import Adafruit_SSD1306
+from PIL import Image
+from PIL import ImageDraw
+from PIL import ImageFont
+RST=24
+disp=Adafruit_SSD1306.SSD1306_128_64(rst=RST,i2c_address=0x3C)
+disp.begin()
+disp.clear()
+disp.display()
+width=disp.width
+height=disp.height
+image=Image.new('1',(width,height))
+draw=ImageDraw.Draw(image)
+draw.rectangle((0,0,width,height),outline=0,fill=0)
+padding=2
+top=padding
+x=padding
+font=ImageFont.load_default()
+draw.text((x,top),'Hello...',font=font,fill=255)
+draw.text((x,top+20),'World...',font=font,fill=255)
+disp.image(image)
+disp.display()
+time.sleep(5)
+
+
+--------------------------------------------------------------------------
+2) ZIGBEE COORDINATOR (Receiver)        File: Z_COORD_Computer and Kit Code.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   Zigbee (coordinator) module plugged into the COMPUTER by USB.
+#   Windows port = COM4 (check your port number in Device Manager).
+#   On the Raspberry Pi kit the port is /dev/ttyUSB0 (the block inside
+#   the ''' quotes below is the Pi version, it is commented out).
+#   Baud rate 9600. Run this first, then run the End Device code.
+
+import time
+import serial
+
+'''
+s=serial.Serial( port='/dev/ttyUSB0',
+                 baudrate=9600,
+                 parity=serial.PARITY_NONE,
+                 stopbits=serial.STOPBITS_ONE,
+                 bytesize=serial.EIGHTBITS,
+                 timeout=1 )
+'''
+
+
+s=serial.Serial( port='COM4',
+                 baudrate=9600,
+                 timeout=1 )
+
+
+while True:
+    msg=s.readline().strip()
+    print("MSG",msg.decode())
+    time.sleep(1)
+
+
+--------------------------------------------------------------------------
+3) ZIGBEE END DEVICE (Sender)           File: Z_End_device_Computer and Kit Code.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   Zigbee (end device) module plugged into the COMPUTER by USB.
+#   Windows port = COM12 (check your port number in Device Manager).
+#   On the Raspberry Pi kit the port is /dev/ttyUSB0 (the block inside
+#   the ''' quotes below is the Pi version, it is commented out).
+#   Baud rate 9600. Text typed here appears on the Coordinator.
+
+import time
+import serial
+
+'''
+ser=serial.Serial(port='/dev/ttyUSB0',
+                  baudrate=9600,
+                  parity=serial.PARITY_NONE,
+                  stopbits=serial.STOPBITS_ONE,
+                  bytesize=serial.EIGHTBITS,
+                  timeout=1)
+'''
+ser=serial.Serial(port='COM12',
+                  baudrate=9600,
+                  timeout=1)
+while True:
+    msg=input('Enter text to send to coordinator')
+    ser.write(msg.encode())
+    time.sleep(1)
+
+
+--------------------------------------------------------------------------
+4) LED BLINK USING MCP23017 (I/O expander)            File: testpp.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   No external wiring needed. The LEDs are on the ETS-IoT Kit board and
+#   are driven through the MCP23017 expander (I2C address 0x20).
+#   Pins 0, 4 and 8 of the expander are switched ON/OFF.
+
+import time
+import sys
+sys.path.append('/home/pi/Adafruit-Raspberry-Pi-Python-Code-legacy/Adafruit_MCP230xx')
+from Adafruit_MCP230xx import Adafruit_MCP230XX
+
+
+mcp=Adafruit_MCP230XX(busnum= 1,address=0x20,num_gpios = 16)
+mcp.config(0,mcp.OUTPUT)
+mcp.config(1,mcp.OUTPUT)
+mcp.config(2,mcp.OUTPUT)
+mcp.config(3,mcp.OUTPUT)
+mcp.config(4,mcp.OUTPUT)
+mcp.config(5,mcp.OUTPUT)
+mcp.config(6,mcp.OUTPUT)
+mcp.config(7,mcp.OUTPUT)
+mcp.config(8,mcp.OUTPUT)
+
+for i in range (0,9):
+    mcp.output(i,0)
+
+c = 0
+while True:
+    mcp.output(0,1)
+    mcp.output(4,1)
+    mcp.output(8,1)
+    time.sleep(1)
+    mcp.output(0,0)
+    mcp.output(4,0)
+    mcp.output(8,0)
+    time.sleep(1)
+    c=c+1
+    if c==4:
+        break
+
+
+--------------------------------------------------------------------------
+5) PUSH BUTTON TO TURN LED ON / OFF (on-board)        File: button_led.py
+--------------------------------------------------------------------------
+# NOTE: This code is NOT in the PDF/photos. It is written in the same
+#   style as the LED blink code (Adafruit_MCP230xx library).
+# CONNECTIONS:
+#   No external wiring. The push button and the LED are both ON BOARD
+#   the ETS-IoT Kit.
+#   LED    -> MCP23017 expander, I2C address 0x20, pin 0 (same as LED blink code)
+#   BUTTON -> MCP23017 expander, I2C address 0x21, pin 8
+#   !! The button pin number / address is an ASSUMPTION - check the
+#      ETS-IoT Kit manual and change BUTTON_ADDR / BUTTON_PIN if needed.
+#   Button uses pull-up, so: pressed = 0, released = 1.
+
+import time
+import sys
+sys.path.append('/home/pi/Adafruit-Raspberry-Pi-Python-Code-legacy/Adafruit_MCP230xx')
+from Adafruit_MCP230xx import Adafruit_MCP230XX
+
+LED_PIN=0
+BUTTON_ADDR=0x21
+BUTTON_PIN=8
+
+led=Adafruit_MCP230XX(busnum=1,address=0x20,num_gpios=16)
+btn=Adafruit_MCP230XX(busnum=1,address=BUTTON_ADDR,num_gpios=16)
+
+led.config(LED_PIN,led.OUTPUT)
+led.output(LED_PIN,0)
+btn.config(BUTTON_PIN,btn.INPUT)
+btn.pullup(BUTTON_PIN,1)
+
+while True:
+    b=btn.input(BUTTON_PIN)
+    if b==0:
+        led.output(LED_PIN,1)
+        print "Button Pressed - LED ON"
+    else:
+        led.output(LED_PIN,0)
+        print "Button Released - LED OFF"
+    time.sleep(0.2)
+
+
+--------------------------------------------------------------------------
+6) LED AND BUZZER ON TOGETHER (on-board)               File: led_buzzer.py
+--------------------------------------------------------------------------
+# NOTE: This code is NOT in the PDF/photos. It is written in the same
+#   style as the LED blink code (Adafruit_MCP230xx library).
+# CONNECTIONS:
+#   No external wiring. The LED and the buzzer are both ON BOARD the
+#   ETS-IoT Kit, driven through the MCP23017 expander (I2C address 0x20).
+#   LED    -> pin 0
+#   BUZZER -> pin 8
+#   !! The buzzer pin number is an ASSUMPTION - check the ETS-IoT Kit
+#      manual and change BUZZER_PIN if needed.
+
+import time
+import sys
+sys.path.append('/home/pi/Adafruit-Raspberry-Pi-Python-Code-legacy/Adafruit_MCP230xx')
+from Adafruit_MCP230xx import Adafruit_MCP230XX
+
+LED_PIN=0
+BUZZER_PIN=8
+
+mcp=Adafruit_MCP230XX(busnum=1,address=0x20,num_gpios=16)
+mcp.config(LED_PIN,mcp.OUTPUT)
+mcp.config(BUZZER_PIN,mcp.OUTPUT)
+mcp.output(LED_PIN,0)
+mcp.output(BUZZER_PIN,0)
+
+c=0
+while True:
+    mcp.output(LED_PIN,1)
+    mcp.output(BUZZER_PIN,1)
+    print "LED and Buzzer ON"
+    time.sleep(1)
+    mcp.output(LED_PIN,0)
+    mcp.output(BUZZER_PIN,0)
+    print "LED and Buzzer OFF"
+    time.sleep(1)
+    c=c+1
+    if c==5:
+        break
+
+
+--------------------------------------------------------------------------
+7) BME280 SENSOR - TEMPERATURE, PRESSURE, HUMIDITY     File: BME280.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   No wiring diagram in the photos. BME280 is on the ETS-IoT Kit and
+#   connects over I2C (SDA / SCL). The library is in
+#   /home/pi/ETS_IoT KIT demo/DemoCode/BME280
+
+path= '/home/pi/ETS_IoT KIT demo/DemoCode/BME280'
+import time
+import sys
+sys.path.append(path)
+import BME280lib as bme
+c=0
+
+while True:
+    t,p,h = bme.readBME280All()
+    print ('temparature: ',t)
+    print( 'pressure: ',p)
+    print ('humidity: ',h)
+    time.sleep(2)
+    c=c+1
+    if c==3:
+
+        break
+
+
+--------------------------------------------------------------------------
+8) BME280 DATA TO THINGSPEAK (Cloud)                   File: BME280.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   Same as program 2 (BME280 on the kit, I2C). The Pi must be connected
+#   to the Internet. ThingSpeak channel: field1=temp, field2=pressure,
+#   field3=humidity.
+
+import time
+import sys
+import urllib.request as url
+path= '/home/pi/ETS_IoT KIT demo/DemoCode/BME280'
+
+
+sys.path.append(path)
+import BME280lib as bme
+c=0
+
+while True:
+    t,p,h = bme.readBME280All()
+    print ('temparature: ',t)
+    print( 'pressure: ',p)
+    print ('humidity: ',h)
+    req_url = url.urlopen('https://api.thingspeak.com/update?api_key=PG8CFDAJH212PO0X&field1=%s&field2=%s&field3=%s'%(t,p,h))
+    req_url.close()
+
+
+--------------------------------------------------------------------------
+9) ULTRASONIC SENSOR (HC-SR04) - DISTANCE              File: ultra.py
+--------------------------------------------------------------------------
+# CONNECTIONS (Pin mapping):
+#   ETS-IoT Kit      SENSOR (HC-SR04)
+#   5V        --->   VCC
+#   RPi16     --->   TRIG
+#   RPi18     --->   ECHO
+#   GND       --->   GND
+
+import sys
+import time
+import RPi.GPIO as GPIO
+GPIO.setwarnings(False)
+GPIO.setmode(GPIO.BOARD)
+GPIO_TRIGGER = 16
+GPIO_ECHO = 18
+GPIO.setup(GPIO_TRIGGER,GPIO.OUT)
+GPIO.setup(GPIO_ECHO,GPIO.IN)
+GPIO.output(GPIO_TRIGGER,False)
+time.sleep(0.5)
+while True:
+    GPIO.output(GPIO_TRIGGER,True)
+    time.sleep(0.00001)
+    GPIO.output(GPIO_TRIGGER,False)
+    while GPIO.input(GPIO_ECHO)== 0:
+        start = time.time()
+    while GPIO.input(GPIO_ECHO)== 1:
+        stop = time.time()
+    elapsed = stop-start
+    distance = elapsed*34300
+    distance= distance/2
+    print "Distance:%.1f" %distance
+
+
+--------------------------------------------------------------------------
+10) PIR SENSOR (Person detection) USING MCP23017         File: pir.py
+--------------------------------------------------------------------------
+# CONNECTIONS (Pin mapping):
+#   ETS-IoT Kit      SENSOR (PIR)
+#   5V        --->   VCC (5V)
+#   GPA0      --->   OUT (GPA0)
+#   GND       --->   GND
+#   GPA0 = pin 0 of the MCP23017 expander at address 0x21
+
+import sys
+sys.path.append('/home/pi/Adafruit-Raspberry-Pi-Python-Code-legacy/Adafruit_MCP230xx')
+from Adafruit_MCP230xx import Adafruit_MCP230XX
+import time
+mcp=Adafruit_MCP230XX(busnum=1,address=0x21,num_gpios=16)
+mcp.config(0,mcp.INPUT)
+mcp.pullup(0,1)
+while(True):
+        i=mcp.input(0)
+        if i==1:
+                print "Person Available"
+        else:
+                print "person not Available"
+        time.sleep(1)
+
+
+--------------------------------------------------------------------------
+11) SERVO MOTOR                                         File: motor.py
+--------------------------------------------------------------------------
+# CONNECTIONS (Pin mapping):
+#   ETS-IoT Kit      SENSOR (Servo)
+#   5V        --->   VCC  (red)
+#   RPi22     --->   INPUT / signal (orange)
+#   GND       --->   GND  (brown)
+
+import RPi
+import RPi.GPIO as GPIO
+import time
+
+GPIO.setmode(GPIO.BOARD)
+GPIO.setup(22,GPIO.OUT)
+pwm=GPIO.PWM(22,100)
+pwm.start(5)
+angle1=10
+duty1=float(angle1)/10+2.5
+angle2=160
+duty2=float(angle2)/10+2.5
+ck=0
+
+while ck<=5:
+        pwm.ChangeDutyCycle(duty1)
+        time.sleep(0.8)
+        pwm.ChangeDutyCycle(duty2)
+        time.sleep(0.8)
+        ck=ck+1
+time.sleep(1)
+GPIO.cleanup()
+
+
+--------------------------------------------------------------------------
+12) SOIL MOISTURE SENSOR USING MCP3008 (ADC)            File: soil.py
+--------------------------------------------------------------------------
+# CONNECTIONS (Pin mapping):
+#   ETS-IoT Kit      SENSOR (Soil Moisture)
+#   5V        --->   5V (VCC)
+#   GND       --->   GND
+#   A0 (ADC)  --->   A0   (MCP3008 channel 0, read by mcp.read_adc(0))
+
+import time
+import Adafruit_GPIO.SPI as SPI
+import Adafruit_MCP3008
+
+SPI_PORT=0
+SPI_DEVICE=0
+
+mcp=Adafruit_MCP3008.MCP3008(
+    spi=SPI.SpiDev(SPI_PORT,SPI_DEVICE))
+
+while True:
+    t=mcp.read_adc(0)
+    p=(100-(t/1023.0)*100)
+    print('moisture content is',p)
+    time.sleep(3)
+
+
+--------------------------------------------------------------------------
+13) BLUETOOTH M2M - PAIRING STEP (run in LX-Terminal on BOTH Pis)
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   No wiring. Two Raspberry Pis paired over Bluetooth.
+#   Step 1: run these in the LX-Terminal on both Raspberry Pis:
+
+bluetoothctl
+power on
+agent on
+default-agent
+discoverable on
+scan on
+
+#   After "scan on" it shows the nearby Bluetooth devices. Pair them,
+#   then run SERVER (LL.py) on one Pi and CLIENT (CLIENT.py) on the other.
+
+
+--------------------------------------------------------------------------
+14) BLUETOOTH SERVER                                    File: LL.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   No wiring. Bluetooth RFCOMM, port 1. Run this on the receiving Pi first.
+
+import bluetooth
+import time
+server_sock=bluetooth.BluetoothSocket(bluetooth.RFCOMM)
+port=1
+server_sock.bind(("",port))
+server_sock.listen(5)
+print "waiting for the clients"
+client_sock,address = server_sock.accept()
+print "accepted connection from", address
+for i in range(5):
+    data = client_sock.recv(1024)
+    print "received[%s]" % data
+client_sock.close()
+server_sock.close()
+
+
+--------------------------------------------------------------------------
+15) BLUETOOTH CLIENT                                   File: CLIENT.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   No wiring. bd_addr = Bluetooth MAC address of the SERVER Pi
+#   (change it to your server Pi's address).
+
+import bluetooth
+bd_addr="B8:27:EB:D3:80:2E"
+port=1
+sock=bluetooth.BluetoothSocket(bluetooth.RFCOMM)
+sock.connect((bd_addr,port))
+
+for i in range(5):
+    text=raw_input('Enter a message:')
+    sock.send(text)
+sock.close()
+
+
+--------------------------------------------------------------------------
+16) MQTT PUBLISHER (BME280 data)                       File: publisher.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   BME280 on the kit (I2C). The Pi must be connected to the Internet.
+#   Broker: test.mosquitto.org   Topic: iot/topic26
+
+import sys
+import paho.mqtt.publish as publish
+sys.path.append("/home/pi/ETS_IoT KIT demo/DemoCode/BME280")
+import BME280lib as b
+t,p,h=b.readBME280All()
+publish.single("iot/topic26","BME Sensor data(t,p,h) %s %s %s" %(t,p,h),hostname="test.mosquitto.org")
+print("done")
+
+
+--------------------------------------------------------------------------
+17) MQTT SUBSCRIBER                                    File: client1.py
+--------------------------------------------------------------------------
+# CONNECTIONS:
+#   No wiring. Internet needed. Subscribes to iot/topic26 on
+#   test.mosquitto.org, port 1883. Run this first, then run publisher.py.
+
+import paho.mqtt.client as mqtt
+def on_connect(client,userdata,flags,rc):
+        print("connected with mqtt server"+str(rc))
+        client.subscribe("iot/topic26")
+def on_message(client,userdata,msg):
+        print(msg.topic+" "+str(msg.payload))
+client = mqtt.Client()
+client.on_connect=on_connect
+client.on_message=on_message
+client.connect("test.mosquitto.org",1883,60)
+client.loop_forever()
